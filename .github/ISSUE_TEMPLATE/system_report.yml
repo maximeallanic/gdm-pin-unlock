@@ -1,0 +1,21 @@
+name: Report from another system
+description: You tried it (or a dry run) on a distribution or version not listed as tested
+labels: [compatibility]
+body:
+  - type: input
+    id: distro
+    attributes:
+      label: Distribution and version
+    validations:
+      required: true
+  - type: textarea
+    id: dryrun
+    attributes:
+      label: Output of `./install.sh --dry-run`
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What worked and what did not

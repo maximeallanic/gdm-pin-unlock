@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# gdm-pin-unlock: a PIN for the GDM login screen and the GNOME lock screen on Debian and Ubuntu.
+#
+#   gdm-pin-unlock install [--dry-run] [--user NAME] ...   add the PIN (as your user; asks for sudo once)
+#   gdm-pin-unlock set-pin [--user NAME]                   change a PIN (root)
+#   gdm-pin-unlock remove-pin [--user NAME]                remove one user's PIN, keep the setup (root)
+#   gdm-pin-unlock verify                                  compare the installed state with what install writes
+#   gdm-pin-unlock uninstall [--dry-run]                   back to the distribution's stacks (root)
+#   gdm-pin-unlock test [PAMDIR]                           scenario harness on copies of PAMDIR (default /etc/pam.d)
+#   gdm-pin-unlock --version | --help
+set -euo pipefail
+GPU_ROOT=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
+for _f in common pam-lines preflight pin scenarios install apply verify uninstall; do
+    # shellcheck source=/dev/null
+    source "$GPU_ROOT/lib/$_f.sh"
+done
+unset _f
+
+usage() { sed -n '2,10s/^# \{0,1\}//p' "$GPU_ROOT/bin/$GPU_NAME"; }
+
+cmd=${1:-}
+(($#)) && shift
+case $cmd in
+install) install_main "$@" ;;
+_apply) apply_main "$@" ;;
+set-pin)
+    require_root "$GPU_ROOT/bin/$GPU_NAME" set-pin "$@"
+    set_pin_main "$@" ;;
+remove-pin)
+    require_root "$GPU_ROOT/bin/$GPU_NAME" remove-pin "$@"
+    remove_pin_main "$@" ;;
+verify) verify_main "$@" ;;
+uninstall) uninstall_main "$@" ;;
+test) run_scenarios "$(sys "${1:-$PAM_DIR}")" ;;
+--version | version) say "$GPU_NAME $GPU_VERSION" ;;
+-h | --help | help | '') usage ;;
+*) usage >&2; die "unknown command $cmd" ;;
+esac

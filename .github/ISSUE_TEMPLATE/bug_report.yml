@@ -1,0 +1,41 @@
+name: Bug report
+description: The install refuses or fails, the PIN does not behave as documented, or verify reports a problem
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Never paste the content of `/etc/security/gdm-pin-unlock/pin.passwd`: the hash of a short PIN can be cracked.
+        If you think you found a way around the PIN or the lockout, report it privately instead (see SECURITY.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `gdm-pin-unlock --version` (or the commit)
+    validations:
+      required: true
+  - type: input
+    id: distro
+    attributes:
+      label: Distribution
+      description: Content of `PRETTY_NAME` in /etc/os-release, and `dpkg -s gdm3 | grep Version`
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: Output of the failing command, and of `gdm-pin-unlock verify` if the install completed.
+      render: shell
+  - type: textarea
+    id: stacks
+    attributes:
+      label: PAM stacks (if the install refused)
+      description: Content of /etc/pam.d/gdm-password, /etc/pam.d/gdm-fingerprint and /etc/pam.d/common-auth.
+      render: text

@@ -1,0 +1,4 @@
+#!/bin/sh
+# gdm-pin-unlock: run by pam_exec as root after a successful GDM unlock (PIN, password or fingerprint). Clears the PIN
+# failure counter of the user who just authenticated. It never sees the PIN (pam_exec runs without expose_authtok).
+exec /usr/sbin/faillock --dir /var/lib/gdm-pin-unlock/tally --user "$PAM_USER" --reset

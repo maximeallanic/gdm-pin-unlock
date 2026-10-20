@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:   # reused by the release workflow
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ShellCheck, unit tests and scenario harness (Debian testing)
+    runs-on: ubuntu-latest
+    container: debian:testing
+    steps:
+      - name: Install the tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git shellcheck python3 \
+            libpam-pwdfile libpam-modules libpam-modules-bin whois
+      - uses: actions/checkout@v4
+      - name: ShellCheck every shell script
+        run: |
+          shellcheck -x install.sh uninstall.sh verify.sh bin/gdm-pin-unlock lib/*.sh share/reset-counter \
+            scripts/*.sh tests/*.sh tests/e2e/*.sh
+      - name: Files stay under 500 lines
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          long=$(git ls-files | grep -vE '\.(cast|png|svg)$' | xargs wc -l | awk '$2 != "total" && $1 > 500')
+          if [ -n "$long" ]; then echo "$long"; exit 1; fi
+      - name: Tests as an ordinary user (the GDM stacks refuse root)
+        run: |
+          useradd -m tester
+          chmod -R a+rX "$GITHUB_WORKSPACE"
+          runuser -u tester -- env HOME=/home/tester tests/run.sh
+
+  e2e:
+    name: Install, PAM checks with a real password, uninstall (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['debian:12', 'debian:13', 'debian:testing', 'ubuntu:22.04', 'ubuntu:24.04']
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: End to end in the throwaway container
+        run: bash tests/e2e/container.sh
+
+  refused:
+    name: Refusal on ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: 'fedora:latest'
+            expect: 'not packaged in'
+          - image: 'archlinux:latest'
+            expect: 'system-local-login'
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The distribution is refused with its reason
+        run: |
+          out=$(bash -c 'source lib/common.sh; source lib/preflight.sh; detect_distro' 2>&1) && { echo "accepted: $out"; exit 1; }
+          echo "$out"
+          case $out in *"${{ matrix.expect }}"*) ;; *) exit 1 ;; esac
