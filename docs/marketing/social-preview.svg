@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" font-family="'Google Sans Flex','Inter',system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',Helvetica,Arial,sans-serif">
+<rect width="1280" height="640" fill="#101318"/>
+<rect x="820" y="96" width="380" height="448" rx="32" fill="#1a1e26" stroke="#2c323c" stroke-width="2"/>
+<circle cx="1010" cy="222" r="62" fill="#2c323c"/>
+<circle cx="1010" cy="204" r="24" fill="#8ab4f8"/>
+<path d="M968,262 a42,34 0 0 1 84,0 z" fill="#8ab4f8"/>
+<text x="1010" y="330" text-anchor="middle" font-size="30" font-weight="600" fill="#e6e8eb">alice</text>
+<rect x="866" y="370" width="288" height="64" rx="32" fill="#262b34" stroke="#8ab4f8" stroke-width="3"/>
+<circle cx="914" cy="402" r="8" fill="#e6e8eb"/>
+<circle cx="946" cy="402" r="8" fill="#e6e8eb"/>
+<circle cx="978" cy="402" r="8" fill="#e6e8eb"/>
+<circle cx="1010" cy="402" r="8" fill="#e6e8eb"/>
+<circle cx="1042" cy="402" r="8" fill="#e6e8eb"/>
+<circle cx="1074" cy="402" r="8" fill="#e6e8eb"/>
+<circle cx="1122" cy="402" r="22" fill="#8ab4f8"/>
+<path d="M1112,402 h18 m-7,-7 l7,7 l-7,7" fill="none" stroke="#101318" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1010" y="490" text-anchor="middle" font-size="20" fill="#9aa0a8">Password after boot, PIN after that</text>
+<text x="72" y="140" font-size="34" font-weight="700" fill="#a8c7fa" font-family="'Adwaita Mono','DejaVu Sans Mono',monospace">gdm-pin-unlock</text>
+<text x="72" y="262" font-size="70" font-weight="800" fill="#ffffff">A PIN for the</text>
+<text x="72" y="356" font-size="70" font-weight="800" fill="#a8c7fa">GNOME lock screen</text>
+<text x="72" y="436" font-size="30" fill="#c3c8cf">5 wrong codes switch the PIN off.</text>
+<rect x="72" y="514" width="238" height="46" rx="23" fill="#1d2129" stroke="#3a414c" stroke-width="2"/>
+<text x="191" y="544" text-anchor="middle" font-size="20" fill="#e6e8eb">PAM diff shown first</text>
+<rect x="322" y="514" width="178" height="46" rx="23" fill="#1d2129" stroke="#3a414c" stroke-width="2"/>
+<text x="411" y="544" text-anchor="middle" font-size="20" fill="#e6e8eb">Debian + Ubuntu</text>
+<rect x="512" y="514" width="258" height="46" rx="23" fill="#1d2129" stroke="#3a414c" stroke-width="2"/>
+<text x="641" y="544" text-anchor="middle" font-size="20" fill="#e6e8eb">sudo keeps the password</text>
+</svg>
