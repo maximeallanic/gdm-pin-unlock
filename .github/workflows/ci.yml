@@ -20,7 +20,7 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates git shellcheck python3 \
             libpam-pwdfile libpam-modules libpam-modules-bin whois
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: ShellCheck every shell script
         run: |
           shellcheck -x install.sh uninstall.sh verify.sh bin/gdm-pin-unlock lib/*.sh share/reset-counter \
@@ -45,7 +45,7 @@ jobs:
         image: ['debian:12', 'debian:13', 'debian:testing', 'ubuntu:22.04', 'ubuntu:24.04']
     container: ${{ matrix.image }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: End to end in the throwaway container
         run: bash tests/e2e/container.sh
 
@@ -62,7 +62,7 @@ jobs:
             expect: 'system-local-login'
     container: ${{ matrix.image }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: The distribution is refused with its reason
         run: |
           out=$(bash -c 'source lib/common.sh; source lib/preflight.sh; detect_distro' 2>&1) && { echo "accepted: $out"; exit 1; }
