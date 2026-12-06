@@ -19,7 +19,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build the tarball and check it matches the pin in install.sh
         run: |
           version=${GITHUB_REF_NAME#v}
