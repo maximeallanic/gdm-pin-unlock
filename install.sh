@@ -12,7 +12,7 @@ set -euo pipefail
 
 # Pinned release fetched by the one-line install. scripts/release.sh fills both values when a release is made.
 RELEASE_VERSION=0.1.0
-RELEASE_SHA256=''
+RELEASE_SHA256='7732da31b16e878f67f89b7523083fd2a51a127c232b2b3ef4a7c6a358606640'
 RELEASE_URL="https://github.com/maximeallanic/gdm-pin-unlock/releases/download/v${RELEASE_VERSION}/gdm-pin-unlock-${RELEASE_VERSION}.tar.gz"
 
 # Runs when the script arrives through a pipe: download the pinned release, check it, hand over to its installer.
