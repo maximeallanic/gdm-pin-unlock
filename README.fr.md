@@ -5,6 +5,12 @@
 
 [English](README.md) | Français
 
+> **Bêta : testé sur une seule machine.** Cet outil modifie les piles PAM de votre écran de connexion. Il a tourné
+> sur un seul portable Debian testing ; les autres systèmes ne sont couverts que par des tests en conteneur, pas
+> par de vrais bureaux. Lancez d'abord `--dry-run`, et gardez une console texte (**Ctrl+Alt+F3**) ouverte avec
+> `sudo` pendant l'essai pour pouvoir revenir en arrière. Un PIN est plus faible qu'un mot de passe et n'est pas
+> lié au matériel : lisez le [modèle de sécurité](docs/security.md) avant d'installer.
+
 **Un code PIN pour l'écran de verrouillage GNOME et l'écran de connexion GDM, sur Debian et Ubuntu.** Tapez un code
 numérique court au lieu de votre mot de passe pour retrouver votre bureau. Cinq codes faux d'affilée coupent le PIN
 jusqu'au prochain déverrouillage par mot de passe ou empreinte. Le mot de passe et l'empreinte marchent toujours, et
@@ -55,6 +61,8 @@ Un PIN est plus court qu'un mot de passe. Lisez ce tableau avant d'installer ; l
 | **Le PIN ne déverrouille pas le trousseau** | Après un redémarrage, une connexion par PIN laisse le trousseau GNOME verrouillé (il est chiffré avec votre mot de passe) : GNOME demande le mot de passe la première fois qu'une application a besoin d'un secret enregistré. Mot de passe une fois après le démarrage, PIN sur l'écran de verrouillage. |
 | **Hors ligne, aucun PIN ne tient** | Le fichier d'empreintes yescrypt n'est lisible que par root. Quiconque peut le lire (root, ou quelqu'un qui tient un disque non chiffré) essaie tous les PIN de 6 chiffres en environ 28 heures de calcul sur un cœur. Chiffrez le disque et ne reprenez pas le code de votre carte bancaire. Windows et ChromeOS protègent leur PIN derrière une puce TPM ou de sécurité ; GDM n'a rien d'équivalent aujourd'hui. |
 | **La connexion à distance est refusée** | Si GNOME Remote Desktop sert l'écran de connexion en RDP, le PIN marcherait à travers le réseau : l'installation refuse, sauf avec `--allow-remote-login`. |
+| **Pas lié au matériel** | Aucune puce TPM ni de sécurité derrière ce PIN : l'empreinte est un fichier réservé à root et la limite de 4 essais est appliquée par logiciel. Qui peut exécuter du code en root, ou lire le disque, n'est pas arrêté. |
+| **Garde** | Si un paquet modifie `common-auth` après l'installation (un second facteur, par exemple), un crochet apt et une unité systemd le détectent et retirent le PIN des piles GDM jusqu'à la réinstallation. Le banc de scénarios remplace `pam_unix` par `pam_pwdfile` ; le vrai `pam_unix` est testé en conteneur par la CI. |
 | **Non couvert** | Quelqu'un qui vous regarde taper, un enregistreur de frappe matériel, les verrouilleurs d'écran autres que celui de GNOME. |
 
 ## Pourquoi celui-ci

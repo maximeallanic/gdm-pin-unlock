@@ -75,5 +75,29 @@ check "PIN refused after uninstall" refused gdm-password 907153
 check "password unlocks after uninstall" auth gdm-password "$PASSWORD"
 check "no file left" test ! -e /etc/security/gdm-pin-unlock -a ! -e /var/lib/gdm-pin-unlock -a ! -e /usr/local/lib/gdm-pin-unlock \
     -a ! -e /usr/local/libexec/gdm-pin-unlock-reset -a ! -L /usr/local/sbin/gdm-pin-unlock
+echo "== guard: a package adds a module to common-auth after the install"
+printf '%s\n%s\n' "$PIN" "$PIN" >/home/alice/tty
+as_alice /home/alice/gdm-pin-unlock/install.sh --yes
+check "the apt hook is installed" test -f /etc/apt/apt.conf.d/99gdm-pin-unlock
+check "apt will run the guard" bash -c 'apt-config dump | grep -q "gdm-pin-unlock guard"'
+check "right PIN unlocks before the change" auth gdm-password "$PIN"
+cat >/usr/share/pam-configs/zz-gdm-pin-unlock-test <<'PROFILE'
+Name: Test lockout added after the PIN install
+Default: yes
+Priority: 512
+Auth-Type: Additional
+Auth: required pam_faillock.so authsucc
+PROFILE
+pam-auth-update --package
+check "common-auth now holds the new module" grep -q pam_faillock /etc/pam.d/common-auth
+check "a dpkg run is all it takes" apt-get install -y -qq --reinstall libpam-pwdfile
+check "the PIN lines were withdrawn" bash -c '! grep -q gdm-pin-unlock /etc/pam.d/gdm-password /etc/pam.d/gdm-fingerprint'
+check "the right PIN no longer unlocks" refused gdm-password "$PIN"
+rm -f /usr/share/pam-configs/zz-gdm-pin-unlock-test
+pam-auth-update --package --force
+check "the password still unlocks" auth gdm-password "$PASSWORD"
+as_alice sudo /usr/local/sbin/gdm-pin-unlock uninstall
+check "no guard file left" test ! -e /etc/apt/apt.conf.d/99gdm-pin-unlock
+check "password unlocks after the second uninstall" auth gdm-password "$PASSWORD"
 echo "1..$n"
 ((fails == 0))

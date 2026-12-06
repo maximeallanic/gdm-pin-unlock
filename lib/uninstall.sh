@@ -11,6 +11,7 @@ uninstall_main() {
     *) die "unknown option $1" ;;
     esac
     ((dry)) || require_root "$GPU_ROOT/bin/$GPU_NAME" uninstall "$@"
+    ((dry)) || take_lock
 
     local pamdir work f
     pamdir=$(sys "$PAM_DIR")
@@ -23,7 +24,7 @@ uninstall_main() {
         cp "$pamdir/$PWD_STACK" "$pamdir/$FP_STACK" "$work/"
         pin_pam_remove "$work/$PWD_STACK" "$work/$FP_STACK"
         show_diff "$pamdir" "$work" || die "could not compare the stacks"
-        ((dry)) || for f in "$PWD_STACK" "$FP_STACK"; do write_file_atomic "$pamdir/$f" 644 <"$work/$f"; done
+        ((dry)) || write_stacks "$work" || die "could not write the stacks back"
         local stock
         stock=$(sys "$STOCK_DIR")
         if cmp -s "$work/$PWD_STACK" "$stock/$PWD_STACK" && cmp -s "$work/$FP_STACK" "$stock/$FP_STACK"; then
@@ -41,6 +42,11 @@ uninstall_main() {
 
     step "Files"
     local p any=0
+    if [[ -e $(sys "$APT_HOOK") || -e $(sys "$GUARD_PATH") ]]; then
+        any=1
+        note "remove $APT_HOOK, ${GUARD_SERVICE##*/}, ${GUARD_PATH##*/}"
+        ((dry)) || remove_guard
+    fi
     for p in "$PIN_FILE" "$CONF_FILE" "$RESET_HOOK" "$CLI_LINK"; do
         [[ -e $(sys "$p") || -L $(sys "$p") ]] || continue
         any=1

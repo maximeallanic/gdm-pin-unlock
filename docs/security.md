@@ -91,8 +91,21 @@ besides `pam_unix`, `pam_deny`, `pam_permit`, `pam_cap`, `pam_fprintd` or `pam_f
   login could not unlock your home.
 
 It also refuses if the auth lines of the two GDM stacks are not exactly Debian's/Ubuntu's, if the files they include
-for other phases contain auth lines, or if another PIN setup is already present. `verify` repeats the `common-auth`
-check after install, since a later package (installing `libpam-u2f`, say) can change that file.
+for other phases contain auth lines, or if another PIN setup is already present.
+
+### After the install: the guard
+
+`common-auth` can change later (installing `libpam-u2f`, `sssd`, a `pam-auth-update` profile). The install therefore
+also adds a **guard**: an apt hook (`/etc/apt/apt.conf.d/99gdm-pin-unlock`, run after every dpkg operation) and a
+systemd path unit (`gdm-pin-unlock-guard.path`, watching `/etc/pam.d`) that run `gdm-pin-unlock guard` as root. The
+guard runs `verify --quiet`; when anything is wrong (a module in `common-auth` that a PIN would skip, stacks that are
+no longer what the install wrote, a missing PAM module, a missing file) it takes the marked PIN lines out of the two
+GDM stacks and says so on the terminal (apt) or in the journal (`journalctl -u gdm-pin-unlock-guard`). The password
+and the fingerprint are then in charge again. It fails safe: a false alarm costs you the PIN, never the way in. To get
+the PIN back, fix the cause, run `sudo gdm-pin-unlock uninstall` and the installer again. The guard and the install
+never write the stacks at the same time (a lock on `/run/gdm-pin-unlock.lock`). What the guard does not see: a change
+made while the machine is off and applied with no dpkg run and no running systemd (a live USB); `verify` reports it
+the next time you run it.
 
 ## Remote login
 
@@ -100,6 +113,17 @@ GNOME Remote Desktop can serve the GDM login screen over RDP ("remote login"). T
 `gdm-password` service, so the PIN would work over the network. The installer refuses when the system service
 `gnome-remote-desktop.service` is enabled, unless you pass `--allow-remote-login`. `verify` reports it if it is
 enabled later. Desktop sharing of an already open session is not affected.
+
+If you do pass `--allow-remote-login`, two more things hold for a network attacker, who can try many times in
+parallel and measure time:
+
+- **The counter is not atomic.** `pam_faillock` reads the count (preauth) in one step and records the failure
+  (authfail) in another, so many simultaneous attempts can all be judged before any is recorded, and the 5-failure
+  limit can be overshot. At the screen, with one keyboard, this does not happen; over RDP it can. Rate limiting is
+  not a defence on a network-exposed PIN: keep Remote Login off, or do not use a PIN on that machine.
+- **A timing difference shows who has a PIN.** An account without a line in the PIN file fails quickly; one with a PIN
+  costs about 0.1 s more (the yescrypt hash is computed). Someone who can measure the response time of the login
+  screen can tell which accounts have a PIN. Locally this is no information; remotely it is a small one.
 
 ## Root and other users
 
@@ -134,10 +158,15 @@ enabled later. Desktop sharing of an already open session is not affected.
   user, without root, and aborts if one fails. The scenarios: right PIN, password (with a single prompt), wrong code
   counted, fingerprint clears the counter, PIN still works after 4 failures, 5 failures lock the PIN, password after
   the lockout, PIN after the unlock, PIN with a failing reset hook, another user's PIN refused, password of a user
-  without a PIN.
+  without a PIN. These scenarios swap `pam_unix` for `pam_pwdfile` (a throwaway account in a private directory, since
+  the real `pam_unix` needs root and a real shadow file); the real `pam_unix` is exercised by the end-to-end container
+  test in CI, not by the scenarios on your machine.
 - The root step refuses if any of the stacks changed between the preview and the write (SHA-256 comparison), backs up
   `/etc/pam.d`, writes each file atomically (temporary file and rename), then runs `verify`; if that fails, it puts
-  the two stacks back from the backup.
+  the two stacks back from the backup. A failure while writing the second stack also puts the first one back.
+- The root step does not run code you can still edit: the installer copies the tool to a root-owned directory under
+  `/run` with root's `cp`, checks that the copy is byte for byte the tree the preview and the scenarios ran from, and
+  runs that copy.
 - The PIN is read from the terminal without echo, hashed by `mkpasswd` reading standard input, and passed to the root
   step on standard input: it never appears on a command line, in a log or on disk in clear.
 - `uninstall` removes exactly the marked lines (giving back the stock files byte for byte) and the files it created,

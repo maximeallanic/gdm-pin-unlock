@@ -16,6 +16,7 @@ apply_main() {
         esac
     done
     need_root
+    take_lock
     [[ -n $user && -n $sha_ca ]] || die "_apply is called by install.sh, not by hand"
     detect_distro >/dev/null || exit 1
     check_target_user "$user"
@@ -48,15 +49,16 @@ apply_main() {
     local work f
     work=$(mktemp -d "$(sys "$STATE_DIR")/.render.XXXXXX")
     pin_pam_render "$pamdir" "$work" "$CONF_FILE" "$PIN_FILE" "$RESET_HOOK" || { rm -rf -- "$work"; die "could not build the stacks"; }
-    for f in "$PWD_STACK" "$FP_STACK"; do
-        write_file_atomic "$pamdir/$f" 644 <"$work/$f"
-    done
+    # A failure on the second stack must not leave the first one changed: both go back from the backup.
+    if ! write_stacks "$work"; then
+        write_stacks "$backup" || warn "could not restore the stacks: copy them back from ${backup#"$SYSROOT"}"
+        rm -rf -- "$work"
+        die "writing the stacks failed, so both were put back from the backup. Remove the other files with: sudo $CLI_LINK uninstall"
+    fi
     rm -rf -- "$work"
 
     if ! verify_main --quiet; then
-        for f in "$PWD_STACK" "$FP_STACK"; do
-            write_file_atomic "$pamdir/$f" 644 <"$backup/$f"
-        done
+        write_stacks "$backup" || warn "could not restore the stacks: copy them back from ${backup#"$SYSROOT"}"
         die "the installed stacks did not verify, so $PAM_DIR/$PWD_STACK and $FP_STACK were put back from the backup. Remove the other files with: sudo $CLI_LINK uninstall"
     fi
 
@@ -91,6 +93,7 @@ install_program_files() {
     ln -sfn "$LIB_DIR/bin/$GPU_NAME" "$(sys "$CLI_LINK")"
     install -m 644 "$GPU_ROOT/share/faillock.conf" "$(sys "$CONF_FILE")"
     install -m 755 "$GPU_ROOT/share/reset-counter" "$(sys "$RESET_HOOK")"
+    install_guard
 }
 
 # set_pin_main [--user NAME] [--min-length N]: (root) a new PIN for an installed system.

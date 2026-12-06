@@ -25,7 +25,8 @@ pin_matches() {
     python3 -I "$ROOT/lib/pam_auth.py" "$c" check "$(id -un)" "$2" >/dev/null
 }
 # tree DIR: a listing of every file with its checksum and mode, to prove that nothing changed.
-tree() { (cd "$1" && find . -xdev -type f -exec sha256sum {} + | sort && find . -xdev -printf '%p %m\n' | sort); }
+# /run holds only the lock file, a runtime artefact that is not part of the installed state.
+tree() { (cd "$1" && find . -xdev -path ./run -prune -o -type f -exec sha256sum {} + | sort && find . -xdev -path ./run -prune -o -printf '%p %m\n' | sort); }
 
 test_dry_run_shows_the_diff_and_changes_nothing() {
     local R out before
@@ -117,6 +118,32 @@ test_set_pin_replaces_the_hash_and_remove_pin_drops_it() {
     t_eq "$(wc -l <"$R/etc/security/gdm-pin-unlock/pin.passwd")" 1
     gpu remove-pin >/dev/null
     t_eq "$(wc -c <"$R/etc/security/gdm-pin-unlock/pin.passwd")" 0
+}
+
+test_guard_withdraws_the_pin_when_common_auth_becomes_unsafe() {
+    local R out f
+    R=$(prefix debian)
+    TTY_FILE=$(answers "$PIN" "$PIN")
+    TTY_FILE=$TTY_FILE gpu install --yes >/dev/null 2>&1 || t_fail "install failed"
+    for f in etc/apt/apt.conf.d/99gdm-pin-unlock etc/systemd/system/gdm-pin-unlock-guard.path \
+        etc/systemd/system/gdm-pin-unlock-guard.service; do
+        [[ -f $R/$f ]] || t_fail "$f not installed"
+    done
+    out=$(gpu guard 2>&1) || t_fail "guard failed on a healthy install"
+    t_eq "$out" ""
+    t_eq "$(grep -c '# gdm-pin-unlock$' "$R/etc/pam.d/gdm-password")" 6
+    printf 'auth\trequired\tpam_u2f.so\n' >>"$R/etc/pam.d/common-auth"
+    out=$(gpu guard 2>&1) || { printf '%s\n' "$out"; t_fail "guard failed on an unsafe common-auth"; }
+    t_contains "$out" "pam_u2f.so"
+    t_contains "$out" "PIN is withdrawn"
+    t_false grep -q '# gdm-pin-unlock$' "$R/etc/pam.d/gdm-password" "$R/etc/pam.d/gdm-fingerprint"
+    t_same_file "$FIXTURES/debian/gdm-password" "$R/etc/pam.d/gdm-password"
+    t_same_file "$FIXTURES/debian/gdm-fingerprint" "$R/etc/pam.d/gdm-fingerprint"
+    out=$(gpu guard 2>&1) || t_fail "guard failed once the PIN is withdrawn"
+    t_eq "$out" ""
+    out=$(gpu uninstall 2>&1) || { printf '%s\n' "$out"; t_fail "uninstall failed after a withdrawal"; }
+    [[ ! -e $R/etc/apt/apt.conf.d/99gdm-pin-unlock && ! -e $R/etc/systemd/system/gdm-pin-unlock-guard.path ]] ||
+        t_fail "guard files left after uninstall"
 }
 
 test_apply_refuses_stacks_changed_since_the_preview() {

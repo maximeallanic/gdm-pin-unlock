@@ -5,6 +5,12 @@
 
 English | [Français](README.fr.md)
 
+> **Beta: tested on one machine only.** This tool edits the PAM stacks of your login screen. It has been run on a
+> single Debian testing laptop; other systems are covered by tests in containers, not by real desktops. Run
+> `--dry-run` first, and keep a text console (**Ctrl+Alt+F3**) logged in as root or with `sudo` while you try it, so
+> that you can roll back. A PIN is weaker than a password and is not hardware-bound: read the
+> [security model](docs/security.md) before you install.
+
 **A PIN for the GNOME lock screen and the GDM login screen, on Debian and Ubuntu.** Type a short numeric code
 instead of your password to get back to your desktop. Five wrong codes in a row switch the PIN off until you unlock
 once with your password or fingerprint. The password and the fingerprint keep working the whole time, and nothing
@@ -53,6 +59,7 @@ A PIN is shorter than a password. Read this table before you install; the full t
 | **The keyring is not unlocked by a PIN** | After a reboot, a PIN login leaves the GNOME keyring locked (it is encrypted with your password): GNOME asks for the password the first time an app needs a saved secret. Use the password once after boot and the PIN on the lock screen. |
 | **An offline attack beats any PIN** | The yescrypt hash file is readable by root only. Anyone who can read it (root, or someone holding an unencrypted disk) can try every 6-digit PIN in about 28 CPU core-hours. Use full-disk encryption, and do not reuse your bank card PIN. Windows and ChromeOS keep their PINs behind a TPM or a security chip; GDM has nothing comparable today. |
 | **Remote Login is refused** | If GNOME Remote Desktop serves the login screen over RDP, the PIN would work over the network, so the installer refuses unless you pass `--allow-remote-login`. |
+| **Not hardware-bound** | There is no TPM or security chip behind this PIN: the hash is a root-only file, and the 4-guess limit is enforced by software on the machine. Anyone who can run code as root, or read the disk, is not stopped. |
 | **Not covered** | Someone watching you type, a hardware keylogger, screen lockers other than GNOME's. |
 
 ## Why this one
@@ -66,7 +73,11 @@ This tool does the same job with a few rules:
 
 - **You see the change before it is made.** The exact PAM diff, then 11 scenarios replayed with the real PAM modules
   on copies of *your* stacks, as your user, without root: right PIN, password with a single prompt, lockout,
-  recovery, another user's PIN refused. One failure and nothing is written.
+  recovery, another user's PIN refused. One failure and nothing is written. The harness swaps `pam_unix` for
+  `pam_pwdfile` (the real one needs root); the real `pam_unix` is exercised by the end-to-end test in containers
+  (Debian 12, 13, testing, Ubuntu 22.04, 24.04) that CI runs.
+- **A guard keeps the PIN honest.** If a later package changes `common-auth` (a second factor, say), an apt hook and
+  a systemd path unit notice, and take the PIN out of the GDM stacks until you reinstall it.
 - **Only stock Debian modules.** `pam_pwdfile` (a 250-line module, reviewed for this project), `pam_faillock` and
   `pam_exec` from Linux-PAM. No PAM module built from source.
 - **It refuses what it cannot make safe.** A right PIN skips the rest of the GDM stack. So if `common-auth` holds a

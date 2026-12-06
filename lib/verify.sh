@@ -96,6 +96,10 @@ verify_files() {
     else
         bad "$RESET_HOOK missing, changed or not executable (the counter would never clear)"
     fi
+    local g
+    for g in "$APT_HOOK" "$GUARD_SERVICE" "$GUARD_PATH"; do
+        if [[ -f $(sys "$g") ]]; then ok "$g present"; else bad "$g missing: nothing would withdraw the PIN if common-auth changes"; fi
+    done
     if [[ -d $(sys "$TALLY_DIR") && $(stat -c %a "$(sys "$TALLY_DIR")") == 700 ]]; then
         ok "$TALLY_DIR exists, mode 700"
     else

@@ -54,6 +54,7 @@ install_main() {
         die "run the installer as your normal user (it asks for sudo itself): the scenario harness must run unprivileged"
     fi
 
+    GPU_TREE_HASH=$(tree_hash "$GPU_ROOT")
     step "Checking this system"
     local distro
     distro=$(detect_distro) || exit 1
@@ -137,13 +138,33 @@ install_main() {
     valid_hash "$hash" || die "mkpasswd did not return a yescrypt hash"
 
     step "Applying (root)"
-    local -a apply=("$GPU_ROOT/bin/$GPU_NAME" _apply --user "$user"
+    local -a args=(_apply --user "$user"
         --sha "$(sha_of "$work/stock/$PWD_STACK")" "$(sha_of "$work/stock/$FP_STACK")" "$(sha_of "$work/stock/common-auth")")
     if under_test_prefix; then
-        printf '%s\n' "$hash" | "${apply[@]}"
-    else
-        printf '%s\n' "$hash" | sudo -- "${apply[@]}"
+        printf '%s\n' "$hash" | "$GPU_ROOT/bin/$GPU_NAME" "${args[@]}"
+        return
     fi
+    # The code that runs as root must not be code a process of yours can still edit: copy this tool to a root-owned
+    # directory first (by root-run cp/chmod), check the copy is byte for byte the tree the previews and the scenario
+    # harness ran from, then run the copy.
+    local stage
+    stage=$(sudo -- mktemp -d /run/gdm-pin-unlock.XXXXXX) || die "could not create a staging directory (sudo)"
+    sudo -- cp -r --no-preserve=all "$GPU_ROOT/bin" "$GPU_ROOT/lib" "$GPU_ROOT/share" "$stage/" ||
+        { sudo -- rm -rf -- "$stage"; die "could not stage the tool"; }
+    sudo -- chmod -R go-w,a+rX "$stage"
+    if [[ $(tree_hash "$stage") != "$GPU_TREE_HASH" ]]; then
+        sudo -- rm -rf -- "$stage"
+        die "the tool's files changed while the installer ran (they differ from the ones that were tested). Nothing was changed."
+    fi
+    local rc=0
+    printf '%s\n' "$hash" | sudo -- bash "$stage/bin/$GPU_NAME" "${args[@]}" || rc=$?
+    sudo -- rm -rf -- "$stage"
+    return "$rc"
+}
+
+# tree_hash DIR: one hash over the files of the tool (bin, lib, share) under DIR, names and contents.
+tree_hash() {
+    (cd "$1" && find bin lib share -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
 }
 
 # show_diff OLDDIR NEWDIR: unified diff of the two stacks, labelled with their real paths. diff says 1 when the

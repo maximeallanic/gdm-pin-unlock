@@ -32,6 +32,11 @@ RESET_HOOK=/usr/local/libexec/gdm-pin-unlock-reset
 LIB_DIR=/usr/local/lib/gdm-pin-unlock
 CLI_LINK=/usr/local/sbin/gdm-pin-unlock
 BACKUP_ROOT=/var/backups/gdm-pin-unlock
+# The guard: after any dpkg run, and whenever /etc/pam.d changes, it checks that the PIN is still safe.
+APT_HOOK=/etc/apt/apt.conf.d/99gdm-pin-unlock
+GUARD_SERVICE=/etc/systemd/system/gdm-pin-unlock-guard.service
+GUARD_PATH=/etc/systemd/system/gdm-pin-unlock-guard.path
+LOCK_FILE=/run/gdm-pin-unlock.lock
 FAILLOCK_BIN=/usr/sbin/faillock
 # The two GDM services the tool edits. gdm-password serves both the login screen and the GNOME lock screen.
 PWD_STACK=gdm-password
@@ -113,13 +118,22 @@ pam_module_path() {
 # sha_of FILE: its SHA-256, the way the install records which stacks it tested.
 sha_of() { sha256sum "$1" | cut -d' ' -f1; }
 
+# take_lock: (root) one writer of the GDM stacks at a time, so the guard never judges a half-applied install. Held
+# until the process exits.
+take_lock() {
+    mkdir -p "$(dirname "$(sys "$LOCK_FILE")")"
+    exec 8>"$(sys "$LOCK_FILE")" || die "cannot open $LOCK_FILE"
+    flock 8 || die "cannot lock $LOCK_FILE"
+}
+
 # write_file_atomic DEST MODE: stdin -> DEST through a temporary file in the same directory, then rename. PAM never
 # reads a half-written file. Owner root when running as root.
 write_file_atomic() {
     local dest=$1 mode=$2 tmp
-    tmp=$(mktemp "$(dirname "$dest")/.${dest##*/}.XXXXXX")
-    cat >"$tmp"
-    chmod "$mode" "$tmp"
-    [[ $EUID == 0 ]] && chown root:root "$tmp"
-    mv -f "$tmp" "$dest"
+    # Every step reports its own failure: callers run this inside conditions, where set -e does not apply.
+    tmp=$(mktemp "$(dirname "$dest")/.${dest##*/}.XXXXXX") || return 1
+    if ! { cat >"$tmp" && chmod "$mode" "$tmp" && { [[ $EUID != 0 ]] || chown root:root "$tmp"; } && mv -f "$tmp" "$dest"; }; then
+        rm -f -- "$tmp"
+        return 1
+    fi
 }
